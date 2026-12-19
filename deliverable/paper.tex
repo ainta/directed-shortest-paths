@@ -1,0 +1,525 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,xcolor,graphicx}
+\usepackage{microtype}
+\usepackage[colorlinks=true]{hyperref}
+\definecolor{linkblue}{RGB}{20,60,130}
+\hypersetup{linkcolor=linkblue,urlcolor=linkblue,citecolor=linkblue,
+pdftitle={Directed Integer Shortest Paths in Linear Time per Source},
+pdfauthor={Sunghyeon Jo},
+pdfsubject={Deterministic preprocessing for online single-source shortest paths},
+pdfkeywords={directed graphs, shortest paths, integer weights, word RAM, preprocessing}}
+\pagestyle{plain}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\diam}{\Gamma}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\low}{\ell}
+\newcommand{\high}{U}
+\newcommand{\front}{\mathcal F}
+\newcommand{\code}[1]{\textup{\textsc{#1}}}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\ds}{d_{\min}}
+
+\title{Directed Integer Shortest Paths\\in Linear Time per Source}
+\author{Sunghyeon Jo\\[0.25em]
+  {\normalsize QED, Georgia Tech}\\
+  {\normalsize\href{https://orcid.org/0009-0006-1059-3112}{\texttt{orcid.org/0009-0006-1059-3112}}}}
+\date{December 19, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We preprocess a directed graph with $n$ vertices, $m$ arcs and nonnegative, polynomially bounded integer weights in $O((m+n)\log\log n)$ time and $O(m+n)$ space. Each query returns all distances from a given source in $O(m+n)$ worst-case time. The algorithm is deterministic and uses a word RAM with $\Theta(\log n)$-bit words. When $m=O(n)$ and $k=\Omega(\log\log n)$, the total time for $k$ adaptively chosen sources is $\Theta(kn)$, including preprocessing. This matches the cost of writing the answers.
+
+In Hagerup's hierarchy of strongly connected components, we maintain topological order on a small frontier. A backward search from the first component on the frontier identifies its relevant predecessors. We also give conditions under which the arc weights can change between queries.
+\end{abstract}
+
+\section{Introduction}\label{intro}
+
+Consider a directed graph with $n$ vertices and $m=\Theta(n)$ arcs. We receive $\lceil\log\log n\rceil$ queries, one source at a time. We must return each distance vector before learning the next source. Can we answer the whole sequence in the time it takes to write the answers?
+
+For polynomially bounded nonnegative integer weights, Hagerup~\cite{hagerup} builds a reusable hierarchy in $O(n\log\log n)$ time but can spend as much again on each source. Orlin and V\'egh~\cite{ov} answer each query in linear time after $O(n^{3/2}\log n)$ preprocessing. We obtain the preprocessing bound of the first algorithm and the query bound of the second.
+
+\begin{theorem}\label{fixed}
+Let $G$ be a directed graph with $n$ vertices and $m$ arcs with nonnegative, polynomially bounded integer weights. On a word RAM with $\Theta(\log n)$-bit words, there is a deterministic data structure with
+\[
+   O((m+n)\log\log n)\ \text{preprocessing time},\qquad
+   O(m+n)\ \text{space}.
+\]
+Given any source, it returns all distances from that source and a shortest-path tree on the reachable vertices in $O(m+n)$ worst-case time.
+\end{theorem}
+
+\begin{corollary}\label{many}
+For $k$ online queries the total time, including preprocessing, is
+\[
+            O\bigl((m+n)(k+\log\log n)\bigr).
+\]
+If $m=O(n)$ and $k=\Omega(\log\log n)$, this is $\Theta(kn)$ for explicit distance vectors.
+\end{corollary}
+\begin{proof}
+Sum the bounds in Theorem~\ref{fixed} and count the $kn$ output words.
+\end{proof}
+
+\paragraph{Model.}
+Write $N=n+m$. The input consists of adjacency lists. We allow parallel arcs, self-loops and unreachable vertices. We assume $n\ge 1$ and $m\le n^{O(1)}$. A query returns distances in vertex order, using $\infty$ for an unreachable vertex. The space bound includes the current answer. All logarithms are binary, with a lower cutoff of one in asymptotic estimates.
+
+The word length is $\Theta(\log(n+2))$ with a constant large enough for addresses, path lengths, counters and intermediate sums. The unit-cost operations are addition, subtraction, multiplication, shifts, Boolean operations, comparisons and indirect addressing. All finite weights, interval endpoints and initial labels are nonnegative integers bounded by a fixed polynomial in $n$. We charge for building every lookup table.
+
+\subsection{Comparison with earlier work}\label{prior}
+
+Table~\ref{bounds} illustrates the difference for a short sequence of queries. Put $p=\max\{1,\lceil\log\log n\rceil\}$ and $\rho=\max\{1,\log p\}$. The $O(np)$ bound for one fresh search suffices for all $p$ sources together.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Algorithm & Preprocessing & Per source & Total for $p$ sources\\
+\midrule
+Thorup~\cite{thorup04} & None required & $O(np)$ & $O(np^2)$ \\
+Hagerup~\cite{hagerup} & $O(np)$ & $O(np)$ & $O(np^2)$ \\
+Orlin and V\'egh~\cite{ov} & $O(n^{3/2}\log n)$ & $O(n)$ & $O(n^{3/2}\log n)$ \\
+Hajiaghayi and Mittal~\cite{hm} & None required & $O(n\rho)$ expected & $O(np\rho)$ expected \\
+\midrule
+Theorem~\ref{fixed} & $O(np)$ & $O(n)$ & $\Theta(np)$ \\
+\bottomrule
+\end{tabular}
+\caption{Time bounds for $m=\Theta(n)$ and polynomially bounded integer weights. The last column includes preprocessing. For algorithms without a shared index it counts separate runs.}\label{bounds}
+\end{table}
+
+\paragraph{Reusing a hierarchy.}
+Thorup~\cite{thorup} introduced a component hierarchy for undirected shortest paths. Hagerup~\cite[pp.~65--69]{hagerup} extended the method to directed graphs. His construction takes $O(m\log w)$ time for $w$-bit words when $m=\Omega(n)$ in our regime. The search visits components only linearly many times, but maintaining a changing set of active children in topological order costs up to $O(n\log\log n)$ per source. His Section~2.3 describes reuse in $O(m+n\log\log n)$ time per source.
+
+Orlin and V\'egh~\cite[Theorems~3.1 and~4.4]{ov} use a potential to make the directed bottleneck costs of travelling between two vertices comparable in both directions. For $m=\Omega(n)$ they obtain $O(m)$ time per query after $O(m\sqrt n\log n)$ preprocessing. Their method accommodates general word-sized costs. We keep the original costs and use the polynomial weight bound to limit the number of scales.
+
+\paragraph{One source and all sources.}
+For one source, Thorup~\cite{thorup04} gives a deterministic $O(m+n\log\log n)$ bound. This is already linear when $m=\Omega(n\log\log n)$. The integer sorting and priority queue results of Han and Thorup~\cite{ht} and Thorup~\cite{pq} give $O(n+m\sqrt p)$ expected time. The recent preprint of Hajiaghayi and Mittal~\cite[Theorem~1.1]{hm} reports a Las Vegas algorithm with expected time $O(m\log\log\log n)$ for reachable distances, uniformly in the word length. Their model includes random words, integer division and highest-set-bit operations. We add $O(n)$ for explicit output. With fresh randomness the expected bound holds conditional on the previous answers.
+
+At the other extreme, Orlin and V\'egh already achieve $O(nm)$ total time for all sources when $m=\Omega(n)$. Kawarabayashi, Kohara and Masuda~\cite{prr} give a simultaneous $O(n(n+m))$ all-pairs algorithm in the path-comparison model. An all-pairs time bound by itself gives no comparable guarantee for the first few queries.
+
+\paragraph{Ordering a frontier.}
+Duan, Mao, Mao, Shu and Yin~\cite{duan} reduce the number of vertices that must be ordered in a comparison--addition algorithm for directed graphs with real weights. They use bounded rounds of relaxation to find a small set of pivots. Our frontier consists of children of one component during one distance interval. Its order is fixed by the graph, but membership changes as the query progresses. We bound the number of ordered-set updates by stopping a breadth-first search at a small layer.
+
+\paragraph{The comparison lower bound.}
+Pettie~\cite[Figures~1--2 and Section~3.1]{pettie} counts comparisons needed to produce a settlement order satisfying a bottleneck separation condition. A comparison transcript must distinguish the length assignments in his proof. Orlin and V\'egh~\cite[Section~1.1.1]{ov} discuss the scope of this bound on a word RAM. In our model an integer selects a memory address, so a fixed comparison transcript need not determine the output permutation.
+
+For example, take unit length one in Pettie's broom graph. The $t$ vertices on the handle, starting at the source, have distances $0,\ldots,t-1$. Each other vertex has a direct arc from the source of length $j\in\{0,\ldots,t-1\}$, while the route along the handle costs $t$. Append each such vertex to list $j$ and read the lists in order, including the handle vertices at their respective distances. This gives a compatible order in $O(n)$ time. Thus the counting step alone cannot give the same running-time bound for indexed word operations.
+
+\section{Why a small frontier suffices}\label{overview}
+
+Consider first a single distance interval $[L,L+a)$. Suppose we have settled all vertices at distance less than $L$. If a shortest path has two consecutive vertices still to be settled in this interval, the arc between them has cost less than $a$. Contract the strongly connected components of the graph of these cheap arcs. Between components the path can now move only forward in a directed acyclic graph.
+
+\paragraph{The cost of keeping order.}
+In Hagerup's hierarchy we encounter this problem at many scales. A component at a coarser scale is a parent $P$, and the contracted components at the current scale are its children. We know their topological order for $a>1$. The source determines which children matter. At width one we handle zero-cost arcs directly.
+
+Scanning the whole order in every interval would revisit too many irrelevant children. Hagerup keeps the active children in an ordered set. Its $O(n)$ insertions and deletions per query, at $O(\log\log n)$ time apiece, can dominate a sparse search. Our goal is to make only $O(N/p)$ such changes, where $p=\lceil\log\log n\rceil$.
+
+\paragraph{Which predecessors matter?}
+Start from the children with work in the interval. Explore forward along cheap arcs. For each expanded child record a reverse link at every unfinished successor. Some children are marked but left unexpanded. These form the \emph{frontier}. Only they need an ordered set.
+
+Let $f$ be the first frontier child in topological order. No other frontier child can send a path to $f$ in this interval. Hence any path that still matters for $f$ must reach it through expanded children. Their reverse links let us find the necessary predecessors, visit them in a valid order and then visit $f$. A visit can reveal a new starting child. We extend the exploration from every such arrival before choosing the next frontier child. Figure~\ref{trace} shows why reverse links must also be recorded at heads marked by earlier explorations.
+
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1pt}
+\begin{picture}(356,133)
+\small
+\put(18,114){\circle{24}}\put(18,114){\makebox(0,0){$x_1$}}
+\put(138,114){\circle{24}}\put(138,114){\makebox(0,0){$y_1$}}
+\put(18,66){\circle{24}}\put(18,66){\makebox(0,0){$x_2$}}
+\put(138,66){\circle{24}}\put(138,66){\makebox(0,0){$y_2$}}
+\put(54,6){\framebox(24,24){$u$}}
+\put(222,6){\dashbox{3}(24,24){$z$}}
+\put(318,54){\framebox(24,24){$f$}}
+\put(31,114){\vector(1,0){94}}\put(78,123){\makebox(0,0){$15$}}
+\put(31,66){\vector(1,0){94}}\put(78,75){\makebox(0,0){$15$}}
+\put(151,111){\vector(4,-1){166}}\put(230,101){\makebox(0,0){$15$}}
+\put(151,66){\vector(1,0){166}}\put(230,74){\makebox(0,0){$15$}}
+\put(27,57){\vector(1,-1){26}}\put(31,38){\makebox(0,0){$1$}}
+{\color{linkblue}
+\multiput(79,18)(8,0){16}{\line(1,0){5}}
+\put(207,18){\vector(1,0){14}}\put(145,28){\makebox(0,0){$16$}}
+\multiput(247,24.5)(18,9){3}{\line(2,1){12}}
+\put(301,51.5){\vector(2,1){16}}\put(287,32){\makebox(0,0){$1$}}
+}
+\end{picture}
+\caption{A search inside one interval. Circles are expanded in the initial search. The solid squares $u$ and $f$ form its frontier. Visiting $u$ reveals $z$, which gives a shorter route to $f$ than either of the two routes through $y_1$ and $y_2$.}\label{trace}
+\end{figure}
+
+\paragraph{A late predecessor.}
+In the figure the children are single vertices. Give $x_1$ and $x_2$ label $0$ and all others label $\infty$. Suppose the initial exploration stops at $u$ and $f$. The directed path through $z$ forces $u$ to precede $f$ in any topological order. The reverse search from $u$ visits $x_2$ first. Visiting $u$ then gives $z$ label $17$. The new exploration expands $z$ and registers $z\to f$ even though $f$ is already marked. As a result the reverse search from $f$ includes $z$ and obtains distance $18$. Missing that last link could leave $f$ with distance $30$.
+
+\paragraph{Where to stop.}
+For an ordinary child we can bound the increase in minimum distance in a forward step. We choose this bound so that even $h=O(p\log n)$ steps advance by less than the width of an interval. The algorithm can therefore explore speculatively without marking an ordinary child in many different intervals. We stop a branch immediately at a child where this bound might fail. We call it a \emph{boundary child}.
+
+For the rest of an exploration, let $s$ be the number of ordinary children expanded so far. Stop at the first layer containing at most $s/p$ new ordinary children. Before that point, $s$ grows by a factor greater than $1+1/p$ in every nonempty round after the first. Thus we stop within $h$ steps, and the last layer costs at most one ordered-set insertion per $p$ expansions.
+
+\paragraph{Paying for boundary children.}
+We choose the distance scales so that only $O(m/p)$ children are boundary children. One of them may stay active for many intervals. Once it becomes active we retain its position in a sorted list until it finishes. This lets us pay for repeated visits in constant time each.
+
+The choice of scales also creates a difficulty. Adjacent widths may differ by a factor of $2^{\Theta(\sqrt{\log n})}$, so enumerating every intervening slot would be too expensive. We group adjacent slots into epochs. Offsets within an epoch are short enough to merge several records with one table lookup.
+
+\paragraph{Plan of the proof.}
+Section~\ref{prep} chooses the scales. Sections~\ref{search}--\ref{count} describe the search, prove correctness and count the ordered-set operations. Sections~\ref{implementation} and~\ref{construction} implement the calendar and build the hierarchy. Section~\ref{classes} allows queries to choose new numerical scales.
+
+\section{The component hierarchy}\label{prep}
+
+\subsection{A more general query}
+
+The hierarchy records when each arc first becomes available. A lower bound on its cost will determine that threshold. An upper bound will control how far one exploration can go. This separation lets us reuse the hierarchy when costs vary. At preprocessing time each arc $e$ has two positive integer bounds $\low_e\le\high_e$. A query supplies a nonnegative integer cost $w_e$ for every arc, subject to
+\begin{equation}\label{range}
+                     \low_e\le\max\{1,w_e\}\le\high_e.
+\end{equation}
+The maximum with one permits zero costs when $\low_e=1$. A query also supplies an initial label $s(v)$ at each vertex, possibly $\infty$. The required answer is
+\[
+             d(v)=\min_{x\in V}\{s(x)+\dist_w(x,v)\}.
+\]
+For an ordinary single-source query only the source has a finite initial label, equal to zero.
+
+\begin{theorem}\label{interval}
+Suppose the bounds satisfy
+\begin{equation}\label{uncertainty}
+            \sum_{e\in E}\frac{\high_e}{\low_e}=O(m\sqrt{\log n}).
+\end{equation}
+There is a deterministic algorithm with $O(N\log\log n)$ preprocessing time, $O(N)$ space and $O(N)$ worst-case time per general query. The weights and initial labels may change between queries.
+\end{theorem}
+
+Setting $\low_e=\high_e=\max\{1,w_e\}$ recovers the fixed-weight case. If a cost is zero we still use zero in every relaxation. Another example allows every positive cost to vary independently between $L_e$ and $2L_e$. Even if $m/\sqrt{\log n}$ of the arcs have ratio $\log n$, the remaining ratios can all be two.
+
+For queries that supply fresh weights as separate words, an $\Omega(m+n)$ worst-case bound follows on some graph families even after arbitrary preprocessing of the intervals. Connect a source to a set $A$ and a set $B$ to a target by zero-cost arcs. Allow each arc from $A$ to $B$ to cost one or two. When every crossing arc costs two, changing any unread crossing cost to one changes the answer. There can be $\Theta(m)$ such arcs, in addition to the $n$ output words. For fixed weights preprocessing already has access to those entries.
+
+\subsection{Components and their order}
+
+An edgeless graph needs only a copy of the initial labels. Henceforth take $m>0$. Consider increasing thresholds
+\[
+        1=a_0<a_1<\cdots<a_q,\qquad a_q>\max_e\low_e,
+\]
+all powers of two. Write $G_{<a}$ for the graph of arcs with $\low_e<a$. Its strongly connected components (SCCs) can only merge as $a$ increases. Store the distinct components as a forest ordered by inclusion. The leaves are the singletons at $a_0$ and the roots are the SCCs of $G$. There are fewer than $2n$ nodes.
+
+If $P$ first appears at threshold $a_{j+1}$, set
+\[
+             a(P)=a_j,\qquad z(P)=a_{j+1}.
+\]
+We call $a(P)$ the \emph{width} of $P$. Its children are exactly the SCCs of $G_{<a(P)}$ inside $P$. A descendant can skip levels, but its width always divides that of any proper ancestor.
+
+Discard self-loops. Assign each arc whose endpoints lie in the same tree to their lowest common ancestor $P$, recording the two children that contain the endpoints. For $a(P)>1$, let $D_P$ be the graph on the children containing the assigned arcs with $\low_e<a(P)$. Two facts about $D_P$ drive the search.
+\begin{enumerate}
+\item It is acyclic. A cycle would have merged its children at $a(P)$. Fix a topological order once and for all.
+\item For every permitted choice of weights, $D_P$ contains every arc between children with $w_e<a(P)$. Indeed $\low_e\le\max\{1,w_e\}<a(P)$.
+\end{enumerate}
+If $a(P)=1$, all children are leaves. In this case we handle zero-cost arcs directly.
+
+\paragraph{A bound on distances inside a component.}
+Set $\diam_C=0$ for a leaf. Compute from the bottom up
+\[
+ \diam_P=\sum_{C\text{ child of }P}\diam_C+
+          \sum_{e\text{ assigned to }P,\ \low_e<z(P)}\high_e .
+\]
+At $z(P)$ the quotient on the children is strongly connected. A simple path in that quotient uses each child at most once. Joining successive arcs inside visited children shows inductively that any ordered pair in $P$ has an internal path of cost at most $\diam_P$. For any reachable component $P$, put $\ds(P)=\min_{v\in P}d(v)$. Thus
+\begin{equation}\label{spread}
+          \ds(P)\le d(v)\le\ds(P)+\diam_P\quad(v\in P).
+\end{equation}
+
+\subsection{Choosing the thresholds}\label{scales}
+
+For sufficiently large $n$ let
+\[
+ p=\lceil\log\log n\rceil,\quad h=8p\lceil\log(n+2)\rceil,\quad
+ b=\lfloor c\sqrt{\log n}\rfloor,\quad B=2^b,\quad E_0=B\,2^{\lceil\log b\rceil}.
+\]
+The small absolute constant $c>0$ will be fixed in Lemma~\ref{short}. We may assume $p,b\ge 2$, using direct computation for bounded $n$. Rounding the binary lengths in these parameters changes only constants. They take $\operatorname{poly}(\log n)$ elementary operations to compute.
+
+We choose a shift $r\in\{1,\ldots,b\}$ and use
+\[
+                  a_j=2^{r+(j-1)b}\qquad (1\le j\le q),
+\]
+stopping at the first threshold above all lower endpoints. Hence $q=O(\sqrt{\log n})$. The three sums below bound, respectively, the number of groups of $E_0$ slots, the number of repeated visits and the number of children whose internal distances can slow the exploration.
+
+\begin{lemma}\label{charge}
+One can choose $r$ in $O(N)$ time, before constructing the forest, so that
+\begin{align}
+ \sum_P\frac{\diam_P}{E_0 a(P)} &=O(m),\label{epochbound}\\
+ \sum_{P,C}\frac{\diam_C}{a(P)}&=O(m),\label{visitbound}\\
+ \sum_{P,C}\min\left\{1,\frac{4h\diam_C}{a(P)}\right\}&=O(m/p).\label{boundarybound}
+\end{align}
+Here $P$ ranges over internal nodes and $(P,C)$ over parent-child pairs. At most $O(m/p)$ arcs in all the $D_P$ have $\high_e\ge a(P)/(4h)$.
+\end{lemma}
+
+\begin{proof}
+Write $f_e=\high_e/\low_e$ and let $u_e=2^{1+\lfloor\log\high_e\rfloor}$, so $\high_e<u_e\le 2\high_e$. Set $J=\max_e\lfloor\log\low_e\rfloor+b+1$. For a shift $r$, let $\mathcal A_r$ consist of $2^t$ with $1\le t\le J$ and $t\equiv r\pmod b$. These sets partition the powers through exponent $J$, and $\mathcal A_r$ contains every threshold above one for shift $r$. We choose a shift minimizing
+\[
+ S_r=\sum_e\ \sum_{\substack{a\in\mathcal A_r\\a>\low_e}}
+       \left(\frac{u_e}{a}+p\min\{1,4h u_e/a\}\right).
+\]
+For a fixed arc the first terms sum to $O(f_e)$ over all shifts by geometric decay. In the second terms the minimum equals one for at most $O(1+\log h+\log f_e)$ exponents, followed by a geometric tail. Since $\sum_e f_e=O(mb)$ by~\eqref{uncertainty}, concavity gives $\sum_e\log f_e=O(m\log b)$. Both $\log h$ and $\log b$ are $O(p)$. Consequently
+\[
+             \min_r S_r\le \frac{1}{b}\sum_r S_r
+                =O(m+mp^2/b)=O(m).
+\]
+The contribution of an arc depends only on the binary lengths of $\low_e$ and $\high_e$. Form a histogram of these pairs in one pass, then evaluate all scores in $\operatorname{poly}(\log n)$ time. All terms have common denominator $2^J$ and the scaled sums fit in $O(\log n)$ bits. A table on short portions of a word suffices to find binary lengths.
+
+To verify~\eqref{epochbound}, consider the first node $P$ at which an arc contributes to $\diam_P$. Since $\low_e<z(P)\le B a(P)$, its contribution is at most $f_e/b$. On the path to the root later contributions decrease geometrically. Sum over the arcs.
+
+For~\eqref{visitbound}, a contribution of $\high_e$ to $\diam_C$ is divided by a width $a(P)$ strictly above $\low_e$. These widths are distinct along the ancestor path, so the first terms of $S_r$ cover the sum. For~\eqref{boundarybound}, use the subadditivity of $x\mapsto\min\{1,x\}$ and the second terms of $S_r$. Finally, each arc in the last assertion belongs to only one $D_P$ and contributes at least $p$ to $S_r$ at $a(P)$.
+\end{proof}
+
+\paragraph{Ordinary and boundary children.}
+For $a=a(P)>1$, call a child $C$ a \emph{boundary child} if $\diam_C\ge a/(4h)$ or an arc of $D_P$ leaving $C$ has $\high_e\ge a/(4h)$. All other children are \emph{ordinary}. Lemma~\ref{charge} bounds the number of boundary children by $O(m/p)$. If $C$ is ordinary and $e$ runs from $C$ to $C'$ in $D_P$, then
+\begin{equation}\label{progress}
+       \ds(C')\le \ds(C)+\diam_C+\high_e
+                    < \ds(C)+a/(2h)
+\end{equation}
+whenever $P$ is reachable. This is the distance estimate needed for forward exploration. It uses only the path towards $C'$.
+
+\section{The search}\label{search}
+
+A query initializes the tentative labels to $D(v)=s(v)$. Every finite $D(v)$ is the cost of an available path, including the initial label at its start. To \emph{settle} $u$, fix its label and scan each outgoing arc $u\to v$ once. If $v$ is unsettled and $D(u)+w_{uv}<D(v)$, decrease $D(v)$ to this value and record the arc as its predecessor. No later operation changes the label of a settled vertex.
+
+\subsection{Calls and distance slots}
+
+Each node of the hierarchy starts \emph{inactive}. It becomes \emph{active} on its first successful call and \emph{finished} when all its leaves have settled. The key of an inactive node is the minimum tentative label of its leaves. An active node uses a calendar to determine which children are due. We describe what the calendar provides here and implement it in Section~\ref{implementation}.
+
+The call $\code{Run}(P,T)$ must settle exactly the remaining vertices of $P$ at distance less than the deadline $T$. Call $\code{Run}(P,\infty)$ on the roots in topological order of the full SCCs.
+\begin{enumerate}
+\item Return immediately if $P$ is finished or if it is inactive with key at least $T$.
+\item If $P$ is inactive, activate it. A leaf settles immediately and returns. An internal node records its current key $d_*$, initializes the keys of its children and starts its calendar.
+\item For an internal node let $a=a(P)$. Process the unprocessed slots
+\[
+                 [ja,(j+1)a)
+\]
+that meet $[d_*,d_*+\diam_P]$ and end at or before $T$, in increasing order of $j$. Skip empty slots. If work remains after reaching $T$, suspend the call until its parent next visits $P$.
+\end{enumerate}
+We prove in Section~\ref{correctness} that $d_*=\ds(P)$. If a slot $[L,R)$ calls a child $C$, it does so by $\code{Run}(C,R)$. The deadline is a multiple of every descendant width. No descendant slot straddles it.
+
+\paragraph{The initial list.}
+At the start of $[L,R)$ the calendar returns every active unfinished child and every inactive child with key below $R$. A visit to a child means making its call, even if it returns without activation. A child still active and unfinished at the end of this slot is due in the next one.
+
+Use the whole final slot, including tentative keys beyond $d_*+\diam_P$. For example, consider a directed cycle $x\to y\to z\to x$ of lengths $8,1,1$ and initial labels $11,\infty,22$. With $a=8$ we have $d_*=11$ and $\diam_P=10$. The first slot $[8,16)$ settles $x$. The next slot $[16,24)$ includes both keys $19$ and $22$, even though $22>21=d_*+\diam_P$. Visiting $y$ lowers the key of $z$ to $20$.
+
+\paragraph{Arrivals.}
+While processing a slot, we say that there is an \emph{arrival} at a sibling $Y$ if an arc scanned from the current child proposes a label below $R$ at an unsettled vertex of $Y$. This includes proposals that tie or exceed a better tentative label. An arrival depends on an actual arc scan. Exploring the quotient alone never changes a tentative label.
+
+When $a=1$ all children are leaves. Process the initial list as a work list. Settle every listed unfinished vertex, appending the heads of arrivals and ignoring repetitions. Every integer in the slot equals $L$, so all required steps within the slot have cost zero. This also handles cycles of zero-cost arcs.
+
+\subsection{Forward exploration in wider slots}\label{exposure}
+
+For one slot, maintain a marked set, a frontier $\front$ and a reverse list at each child. They start empty. Each marked child is either an expanded \emph{interior} child or an unexpanded \emph{frontier} child. Marks persist through the slot.
+
+For $a>1$, the procedure $\code{Expose}(S)$ explores $D_P$ in breadth-first layers from a list $S$. Ignore finished and previously marked children. Count a child only the first time it is marked. Let $s'$ count the ordinary children expanded in this invocation, initially zero. At each layer proceed as follows.
+\begin{enumerate}
+\item Mark the new children. Put each new boundary child on $\front$ without examining its outgoing arcs.
+\item Let $r'$ count the new ordinary children. If $pr'\le s'$, put all $r'$ on $\front$ and return. This includes the case $r'=0$.
+\item Otherwise declare the $r'$ children interior and increase $s'$ by $r'$. For each arc $X\to Y$ from one of them to an unfinished child, register $X$ on the reverse list of $Y$, \emph{even if $Y$ was previously marked}. The heads supply the next layer.
+\end{enumerate}
+
+After the first nonempty expansion, each further expansion increases $s'$ by a factor greater than $1+1/p$. Since $s'\le n$ and $\log(1+1/p)\ge 1/(2p)$, every marked child is at most $h$ arcs from a start of that invocation. Each step along such a path has an ordinary tail.
+
+\subsection{Processing a slot}\label{slot}
+
+A reverse traversal from $X$ follows the registered lists through unvisited interior predecessors. Visit the reached children in depth-first postorder, ending at $X$. The graph is acyclic. Each reached child is visited after all its unvisited registered predecessors.
+
+\begin{center}
+\begin{minipage}{.95\linewidth}
+\hrule\smallskip
+\textbf{Processing $[L,R)$ in $P$ when $a(P)>1$}
+\begin{enumerate}
+\setlength{\itemsep}{.15em}
+\item Call $\code{Expose}$ on the initial list.
+\item While $\front$ is nonempty, remove its topologically first child $f$.
+\begin{enumerate}
+\item Traverse backwards from $f$ and visit the children in postorder.
+\item Collect arrivals to unmarked children during the visit to $f$. Call $\code{Expose}$ on those children before the next choice.
+\end{enumerate}
+\item Apply the same reverse traversal to each remaining unvisited interior child. Clear the data for this slot.
+\end{enumerate}
+\smallskip\hrule
+\end{minipage}
+\end{center}
+
+An interior child cannot send an arrival to an unmarked child. Indeed, a candidate below $R$ from a tail settled at distance at least $L$ uses an arc of cost less than $a$. Its head was marked by the expansion or was already finished. The distance premise is justified by the induction below.
+
+\paragraph{The stopping rule in Figure~\ref{trace}.}
+To run the slot procedure in isolation, use $p=2$, $a=4096$ and $h=64$, so $a/(4h)=16$. Return arcs of cost $a$ from $f$ to $x_1,x_2$ make the full graph strongly connected and are absent from $D_P$. With exact cost bounds only $u$ is a boundary child. The first two layers expand $x_1,x_2$ and $y_1,y_2$, putting $u$ on the frontier. The third has $r'=1$ and $s'=4$, so it stops at $f$. The new exploration from $z$ then records the last predecessor of $f$.
+
+\section{Correctness}\label{correctness}
+
+An unsettled vertex $x$ is \emph{exact} if $D(x)=d(x)<\infty$. A \emph{witness} for $v$ in a set of unsettled vertices is a path in that set from an exact vertex to $v$ on which every arc $y\to z$ is tight, meaning $d(y)+w_{yz}=d(z)$. A path of length zero is allowed. Once a vertex of a witness settles with its exact label, relaxing the next arc makes the next unsettled vertex exact. In particular the suffix after the last settled vertex is again a witness.
+
+\begin{lemma}\label{safe}
+Consider a call $\code{Run}(P,T)$ made by the algorithm. Suppose at entry every unsettled vertex of $P$ of distance below $T$ has a witness among the unsettled vertices of $P$. Then the call settles exactly those vertices, with exact labels. At its first activation $P$ has key $\ds(P)$.
+\end{lemma}
+
+\begin{proof}
+We induct on the height of $P$. Within the call we process the slots in chronological order.
+
+\paragraph{Activation.}
+If $P$ is inactive, no leaf of $P$ has settled. If $\ds(P)<T$, take a witness to a vertex attaining $\ds(P)$. Its start lies in $P$ and has distance at most $\ds(P)$ by nonnegativity. Its exact label therefore equals $\ds(P)$, and all other tentative labels in $P$ are at least this large. If $\ds(P)\ge T$ no key below $T$ is possible. This proves the activation rule, the leaf case and, by~\eqref{spread}, the sufficiency of the calendar range.
+
+\paragraph{Start of a slot.}
+All remaining distances in $P$ are at least $L$ when $[L,R)$ starts. This follows from the minimum at activation, from the previous deadline on resumption, and from the earlier slots within a call. Call an unsettled vertex with distance below $R$ a target. Each target has a witness in $P$ by taking the suffix after the last previous settlement. Every vertex on the witness has distance in $[L,R)$. Its exact start lies in a child on the initial list. An empty list therefore allows us to skip the slot. In a unit slot the work list follows every required zero-cost step.
+
+\paragraph{The invariant for a wider slot.}
+Take $a>1$. Whenever a witness changes children its arc has cost less than $a$, hence occurs in $D_P$. After contracting consecutive occurrences of the same child, the witness follows a directed path in $D_P$ and cannot revisit a child. We maintain the following invariant just after each forward exploration.
+\begin{quote}
+\emph{Every target in an unvisited child has a witness whose starting child is marked and all of whose children are unvisited.}
+\end{quote}
+It holds after the initial exploration because every child on the initial list is marked.
+
+\paragraph{Why the next visits are safe.}
+Fix the state before removing the first frontier child $f$. Consider a target in $X$, where $X=f$ or $X$ is an unvisited predecessor reached by the reverse traversal from $f$. Take its witness from the invariant. If the witness passed through another frontier child, that child would have a directed path to $f$ in $D_P$ and would precede $f$. This contradicts the choice of $f$. Also $f$ cannot occur before a proper predecessor of itself.
+
+The witness starts in a marked child. Each time it leaves a child, that child must therefore be interior, and its expansion registered the arc and marked the head. Induction along the path shows that every crossing on the witness is registered. The reverse traversal thus includes every child on the witness, in the order needed to process it. At the call on $X$ the witness suffix within $X$ starts at an exact label. Either it was already exact, or the earlier visit to the preceding child supplied it by relaxation. This holds for each target in $X$, so the induction hypothesis applies to the call on $X$. It also justifies visits that return without activating the child.
+
+\paragraph{Restoring the invariant.}
+For a remaining target, take its old witness and discard the prefix through the last visited child, if any. Every vertex of the witness in a visited child has settled, since its distance was below $R$. Relaxation of the arc leaving that last child supplies an exact start for the suffix. An interior tail already marked the head, and a frontier tail causes any unmarked head to be exposed before the next choice. This proves the invariant again.
+
+When no frontier remains, the same argument shows that the witnesses for remaining targets follow registered arcs through unvisited interior children. The final reverse traversals process each predecessor before it is needed. This finishes the slot and the induction.
+\end{proof}
+
+For a root of the forest, a shortest path from a minimizing seed either starts in that root or enters it from an earlier full SCC. In the second case the entering arc has already supplied an exact label. A path cannot leave a full SCC and return, so the required witness lies inside the root. Lemma~\ref{safe} now proves correctness for every root. Each predecessor of a settled vertex was settled strictly earlier. These arcs form a shortest-path forest even with zero-cost arcs, and a tree on the reachable vertices for a single source.
+
+\section{Counting the search work}\label{count}
+
+A speculative visit may settle no vertex. We first show that this can happen only a bounded number of times per child while it is inactive. We then separate the cost of visiting an active child from the cost of finding its position in the order.
+
+\paragraph{How many slots can mark a child?}
+Fix a slot $[L,R)$ of width $a>1$ and a child $C$ marked in that slot. Since $C$ is unfinished, some remaining distance is at least $L$. Equation~\eqref{spread} gives $\ds(C)\ge L-\diam_C$. A starting child has $\ds(C)<R$, by a tentative arrival or by an earlier settlement. Applying~\eqref{progress} for at most $h$ steps gives $\ds(C)<R+a$ for every marked child. Consequently
+\[
+       L-\diam_C\le\ds(C)<L+2a .
+\]
+This allows at most $3+\lfloor\diam_C/a\rfloor$ marked slots per child. Lemma~\ref{charge} gives $O(N)$ total marks. An ordinary child is marked only constantly often. Moreover, an \emph{inactive} child has no settled leaf, so $\ds(C)\ge L$ whenever it is marked while inactive. This permits at most two such marks even for a boundary child with large diameter.
+
+\paragraph{How much work does a mark cause?}
+Only interior children scan quotient arcs and create reverse registrations. Each registered list is traversed at most once, at the visit to its head. Registrations added after that visit require no further traversal. Slot data are cleared by enumerating the marked children and the records actually created. All such work, including scans reaching previously marked vertices, is linear since each arc is assigned to just one quotient and each ordinary tail expands constantly often. Scans of original outgoing arcs cost $O(m)$ altogether. The number of forward searches with nonempty starting lists is at most the number of slot starts and actual arrivals. The total size of the ordinary stopping layers is at most the total number of ordinary expansions divided by $p$.
+
+\begin{lemma}\label{order}
+The frontier can be maintained in $O(N)$ total time and space over a whole query, including repeated appearances of active boundary children.
+\end{lemma}
+\begin{proof}
+Give every child a distinct integer key. Number the children by decreasing hierarchy depth, grouping siblings together, then by topological order within each sibling set. Both ordered sets below use this $O(n)$-size universe.
+
+\emph{Transient keys.} The first set represents transient frontier children. These are the ordinary stopping layers and the boundary children marked while inactive. There are $O(N/p)$ insertions and removals by the preceding counts and Lemma~\ref{charge}. All transient frontiers share one van Emde Boas queue. A recursive call only introduces deeper keys and clears its own frontier before returning. A call with a nonempty transient frontier therefore finds its own next key at the global minimum. A local count tells it when its frontier is empty.
+
+\emph{Persistent keys.} The second set stores the boundary children that were active and unfinished at the end of the previous slot at their parent. They are all on the initial list for the next slot. For each sibling set maintain this part as a linked list in topological order. Use a second global van Emde Boas structure to locate neighbors at insertion, checking sibling identity. Traverse the list by a cursor, merging its head with the current transient minimum. Newly exposed transient children may be inserted during this traversal. Delay list changes until the end of the slot. Each boundary child enters this persistent list at most once and leaves it at most once. There are $O(m/p)$ such updates. Its repeated appearances cost constant time per mark.
+
+Only a transition into or out of a list requires a persistent update. Both structures have $O(n)$ initialization and space, $O(1)$ minimum, and $O(\log\log n)$ updates and predecessor queries~\cite{veb}. A full-universe implementation suffices. The total time is $O(N+(N/p)\log\log n)=O(N)$.
+\end{proof}
+
+\section{Calendars and updates}\label{implementation}
+
+There are two tasks on a relaxation. A better tentative label can change a future appointment, and an arc scan can create an arrival in the current slot. The first task concerns the highest inactive ancestor of the head. The second concerns the lowest common ancestor of the two endpoints. We can find both in constant time.
+\paragraph{Finding the inactive node.}
+Order the leaves of the forest by a depth-first traversal. The highest inactive nodes partition the unsettled leaves into contiguous segments. A settled leaf remains as an unused singleton. Maintain a count of unfinished children per active node, decrementing it once when a child finishes. Initially split at root boundaries and set the seed labels by decreases from infinity. Activating a node with $r'$ children makes $r'-1$ binary splits at child boundaries. Thorup's split and minimum structure~\cite[Section~8, Proposition~36]{thorup} maintains these segment minima in $O(N)$ total time for $O(n)$ splits and $O(N)$ decreases on the word RAM.
+
+For clarity, the containing segment can also be identified independently in constant time. Mark the last leaf of each current segment. Store the marks in blocks of $\Theta(\log n)$ leaves with a bit mask for each block. Find the first mark at or after a position in its block by a shared lookup table. For example, take blocks of $\lfloor(\log n)/3\rfloor$ leaves so table construction takes $O(n)$ time. For a position with no such successor, use the segment containing the last position of its block. Maintain that segment's identity explicitly for every block end. On activation scan only block ends in the affected child intervals. Each block end changes down a path of height $O(1+\sqrt{\log n})$. With $O(n/\log n)$ block ends, all scans and their per-child overhead take $O(n)$ time. Marks are inserted at newly created segment ends. Store the segment identity with each mark, including the last end inherited after a split. For each unsettled vertex the segment obtained in this way is precisely its highest inactive ancestor, possibly the leaf itself. The minimum of this segment is the only inactive key that must be maintained for this leaf. This is a form of Hagerup's leader method~\cite[Section~2.2]{hagerup}.
+
+\paragraph{Reporting an arrival.}
+On a decrease at an unsettled head, update the segment minimum and, if necessary, its appointment at the active parent. An inactive root has no parent and needs no appointment. If its parent is handling the very slot of the new label, the within-slot procedure handles it. Otherwise the appointment is in a future slot since completed slots contain no remaining true distance. An appointment beyond the last slot can be omitted. A subsequent decrease into range is always considered.
+
+Independently of whether the candidate decreases the label, for every scanned arc $u\to v$ with unsettled head, inspect its assigned ancestor $P$, if one exists. This ancestor is running a slot during the settlement of $u$. The two recorded children give the actual emitting and receiving children. If $D(u)+w_{uv}$ falls below that slot's end and the receiving child is unmarked, append the head child to the current buffer of $P$. Use this test even when the arrival ties an existing label. For $a(P)>1$ the emitting child must be the frontier child because an interior expansion covered all possible within-slot heads. With $a(P)=1$ use the unit-slot work list. These tests require no walk up the tree. An active receiving child is already scheduled at its parent, and decreases to its inactive descendants are recorded in their own calendars.
+
+\paragraph{Appointments.}
+The relevant slot indices of $P$ range from $\lfloor d_*/a(P)\rfloor$ through $\lfloor(d_*+\diam_P)/a(P)\rfloor$ inclusive. Partition all slots into epochs of $E_0$ consecutive slots, starting at slot zero. Allocate a header for each intersecting epoch, indexed relative to the first one. Since $E_0$ and $a(P)$ are powers of two, shifts and masks recover both the epoch and the slot offset. By~\eqref{epochbound} the number of headers over all nodes is $O(N)$. Maintain a cursor that passes the headers in order. Store only submitted appointments within an epoch. In a call with finite deadline stop at that deadline even if the next appointment is much later. In particular, leave headers beyond the deadline available for new appointments while the call is suspended. The cursor's last inspection in an interrupted call can be charged to the call itself.
+
+Submit a record at the initialization of a child key, when a decrease moves it to a different future slot, or when an unfinished active child is due again. In the last case it is due at the start of the next parent slot. Keep a current appointment and status per child. Superseded records can be discarded on extraction. A stamp or clearing the appointment suppresses duplicates. All records for an open slot are taken out before processing it. A slot reached only through obsolete records can be skipped after draining them. A new arrival to this slot goes to the current procedure. In particular, if a child is activated in a slot earlier than its old appointment, invalidate the old appointment even when it occupies another epoch. Every submission is charged to a child initialization, a scanned arc or a visit. There are fewer than $2n$ child initializations, $m$ arc scans at most and $O(N)$ visits by Section~\ref{count}. Here visits at width one cost linear total time separately. Each such child is a leaf and each duplicate work-list entry requires a scanned arc. Thus there are $O(N)$ records, and $O(N)$ calls and visited nonempty slots.
+
+\begin{lemma}\label{short}
+Within one epoch, insertion into future slots and extraction in increasing slot order cost $O(1)$ amortized time per record and space linear in the number of submissions, with a common deterministic $O(n)$ table construction.
+\end{lemma}
+\begin{proof}
+Put $d'=\log E_0=b+\lceil\log b\rceil$. Start with a scheduler for up to $E_0$ submissions. Store references in a geometrically grown array. The sortable data of a record are its $d'$-bit slot offset and its $d'$-bit serial number starting with zero. Maintain sorted runs with capacities given by the set bits of a binary counter of submissions. Each insertion makes a singleton and merges equal capacities as in a binary carry. A removal advances the head in the selected run, leaving the run's capacity in the counter even if the run empties. Only the live suffixes need to be merged.
+
+At most $d'+1$ heads and their validity flags occupy $O((d')^2)$ bits. A table identifies a run containing a minimum in one lookup. Run descriptors, including full pointers, are stored separately in a geometrically grown vector indexed by the capacity exponent. Head replacement updates a fixed bit field. Thus a calendar with few records does not allocate a full vector of $d'$ pointers.
+
+A carry of total capacity $s$ costs $O(1+s/d')$. Store runs in blocks of $\Theta(d')$ records. From the next blockful of each input, a table emits one blockful of the merged output and the two consumption counts. The unused suffix of a partially consumed block can be combined with the next block by shifts and masks. Use explicit counts for the final short block. All table inputs occupy $O((d')^2)$ bits. Enumerating all inputs costs $2^{O((d')^2)}\poly(d')=O(n)$ for a sufficiently small choice of $c$. For $M\le E_0$ submissions the carry work is
+\[
+      O\left(\sum_{j=1}^{d'}\left\lfloor M/2^j\right\rfloor
+                           (1+2^j/d')\right)=O(M).
+\]
+The first terms sum to at most $M$. The remaining terms contribute at most $M/d'$ per level for $d'$ levels. The arrays and runs occupy $O(M+1)$ words. A run descriptor stores its head index and live length, so an empty suffix is detected without scanning its capacity. Even keeping all allocated packed blocks until the query ends uses space linear in the total work.
+
+When the submission count reaches $E_0$, allocate an array of $E_0$ lists and distribute the remaining records. Use a fresh packed scheduler with a single entry per occupied slot. Thereafter only a transition from an empty to a nonempty future slot needs a scheduler entry. Drain the entire list on extraction, retaining stale records until that time. No already drained slot is used again, so the fresh scheduler receives at most $E_0$ entries. The conversion is paid for by the first $E_0$ submissions.
+\end{proof}
+
+\section{Constructing the hierarchy}\label{construction}
+The forest is the only part of the fixed-weight algorithm whose construction can take superlinear time. Compute the SCC hierarchy by the batched division of Tarjan~\cite{tarjan} and Hagerup~\cite[Section~2.1]{hagerup}. A problem on threshold indices $[i,j]$ has the SCCs at $a_i$ as vertices. When $j=i+1$ compute the merges directly. Otherwise compute the SCCs at a midpoint threshold $a_t$. Solve the lower interval inside each such SCC on its internal arcs with $\low_e<a_t$. Solve the upper interval on the quotient by those SCCs, keeping intercomponent arcs including those already present below $a_t$. An internal arc absent at $a_t$ is immaterial to both recursive problems. Paths witnessing the lower SCCs cannot need to leave a midpoint SCC and come back. The quotient accurately represents all higher reachability because each contracted class is already strongly connected.
+
+Each arc goes to at most one subproblem per depth. Isolated vertices need no recursive work. At any split, pass on just the nonempty edge lists and their incident vertices. To join the output trees, a nonsingleton midpoint class can have a reserved root record for the lower call to fill, used as a leaf by the quotient call. Reuse a given root record if the class is unchanged. Singletons keep their existing records. There are at most $n-1$ distinct nontrivial classes, and pending subproblems have disjoint arc lists. Discard the scratch data of a split before descending. This gives $O(N)$ space and $O(N(1+\log q))=O(N\log\log n)$ time.
+
+After this step a static lowest common ancestor structure~\cite{lca} assigns arcs in linear total time. A second depth-first walk keeps the current ancestor at each depth. At each endpoint it reads the child immediately below the assigned ancestor from this stack. All quotient orders, diameters, and boundary flags now take linear total time and space since each arc belongs to at most one quotient.
+
+\begin{proof}[Proof of Theorems~\ref{fixed} and~\ref{interval}]
+The choice of thresholds, the hierarchy, the quotient orders and all lookup tables depend only on the graph and the bounds. They use $O(N\log\log n)$ preprocessing time and $O(N)$ space. Lemma~\ref{safe} gives the exact distances. Section~\ref{count} and Lemma~\ref{order} bound visits and ordering by $O(N)$ time. The segment operations and Lemma~\ref{short} give $O(N)$ time and space for all remaining work. Every amortization is internal to a single query. Initializing a fresh state costs $O(N)$, so even the worst query takes $O(N)$ time.
+
+For fixed weights, set $\low_e=\high_e=\max\{1,w_e\}$. Then the sum in~\eqref{uncertainty} is $m$. Store the actual weights once and set just the requested source's label to zero. The predecessor argument in Section~\ref{correctness} gives the tree.
+\end{proof}
+
+\paragraph{When the hierarchy takes linear time.}
+One can omit thresholds at which no arc is inserted, retaining the original slot width for each merge. If $q'$ of the cost bands $[a_j,a_{j+1})$ contain lower endpoints, the construction takes $O(N(1+\log(q'+1)))$ time. To identify these bands, mark the occupied indices in an array of length $q$ and scan it once. In particular, if the positive lower endpoints lie in a constant number of intervals of multiplicative width $2^{O(\sqrt{\log n})}$, each interval meets only a constant number of bands. In this regime the entire computation for one query, including preparation, takes linear time.
+
+\section{Queries with only ordered classes known in advance}\label{classes}
+We can remove the fixed numerical intervals if we preprocess an ordering of groups of arcs. In this version a new choice of scales is made during every query.
+
+\begin{theorem}\label{classthm}
+Let $g\ge1$. Each arc has a fixed class $c(e)\in\{1,\dots,g\}$, and every class is nonempty. Given only the directed graph and the classes, deterministic preprocessing takes $O(N(1+\log g))$ time and $O(N)$ space. For a query put $y_e=\max(1,w_e)$. Suppose there exist positive integers $\lambda_1\le\cdots\le\lambda_g$ such that
+\[
+   \lambda_{c(e)}\le y_e \quad(e\in E),
+   \qquad \sum_e \frac{y_e}{\lambda_{c(e)}}=O(m\sqrt{\log n}).
+\]
+The general query of Theorem~\ref{interval} takes $O(N)$ worst-case time, including the choice of the $\lambda_i$. The same bounds on the word length and the finite inputs apply.
+\end{theorem}
+\begin{proof}
+Precompute the compressed forest of SCCs for all $g$ prefixes of the classes, with the empty prefix giving singleton leaves. The division in Section~\ref{construction} applies with the class index as the insertion level. Record at each internal node $P$ the smallest class index $i(P)$ at which that component occurs.
+
+At query time take
+\[
+             \lambda_i=\min\{y_e:c(e)\ge i\}.
+\]
+These suffix minima of class minima are the coordinatewise largest feasible nondecreasing lower bounds. They meet the sum condition whenever any feasible choice does. Compute them in $O(m+g)$ time. Set $\low_e=\lambda_{c(e)}$ and $\high_e=y_e$ and choose the thresholds of Lemma~\ref{charge} in $O(N)$ time.
+
+For each class $i$, let $t(i)$ be the first index with $a_{t(i)}>\lambda_i$. One scan of the two nondecreasing sequences computes all $t(i)$. Label each internal node $P$ of the stored forest by $t(i(P))$. Delete each internal node with the same label as its parent, attaching surviving descendants to the nearest surviving ancestor. This takes one top-down traversal. A surviving node labelled $t$ uses slot width $a_{t-1}$ and upper threshold $a_t$.
+
+Indeed, at any chosen threshold the eligible arcs are exactly a prefix of the classes. The SCCs at that threshold are the maximal nodes whose insertion labels have been reached, with the remaining leaves as singletons. A node that merges into its parent at the very same selected threshold never appears separately. Thus the resulting tree is exactly the one required by the search. Recompute the arc assignments, orders and diameters and run the query, all in linear time by the preceding proof.
+\end{proof}
+
+For $g\le(\log n)^{O(1)}$ the preprocessing is $O(N\log\log n)$. Since the query version computes the upper bounds directly from the weights, this includes Theorem~\ref{interval} by grouping the old lower bounds by binary length. The powers of two at the bottoms of those groups are feasible lower bounds and increase the ratio sum by at most a factor of two. In addition, class scales can now vary by polynomial factors between requests. For example, one query can use length one everywhere and a later one can assign substantially larger lengths to later classes. For $g=m$ the theorem also permits arbitrary nondecreasing reassignment of lengths in a given arc order, with $O(N(1+\log m))$ preprocessing.
+
+\paragraph{The remaining cost for a fresh graph.}
+The search uses only the compressed forest at the selected thresholds. If that forest is supplied, all remaining preparation and one search together take linear time. For adjacency lists, constructing the forest is the remaining obstacle to a linear bound for one source on a fresh graph. We have no superlinear lower bound for that problem.
+
+\begin{thebibliography}{99}\small
+\bibitem{lca} M. A. Bender and M. Farach-Colton.
+\href{https://doi.org/10.1007/10719839_9}{The LCA problem revisited}. LATIN, pp.~88--94, 2000.
+\bibitem{duan} R. Duan, J. Mao, X. Mao, X. Shu, and L. Yin.
+\href{https://arxiv.org/abs/2504.17033}{Breaking the sorting barrier for directed single-source shortest paths}. \href{https://doi.org/10.1145/3717823.3718179}{STOC}, pp.~36--44, 2025.
+\bibitem{hagerup} T. Hagerup.
+\href{https://doi.org/10.1007/3-540-45022-X_7}{Improved shortest paths on the word RAM}. ICALP, pp.~61--72, 2000.
+\bibitem{hm} M. Hajiaghayi and D. Mittal.
+\href{https://hexagonmath.org/2612.03177v1}{Directed shortest paths and minimum-cost arborescences with integer weights in $O(m\log\log\log n)$ time}. Hexagon 2612.03177v1, 17 December 2026.
+\bibitem{ht} Y. Han and M. Thorup.
+\href{https://doi.org/10.1109/SFCS.2002.1181890}{Integer sorting in $O(n\sqrt{\log\log n})$ expected time and linear space}. FOCS, pp.~135--144, 2002.
+\bibitem{prr} K. Kawarabayashi, Y. Kohara, and T. Masuda.
+\href{https://arxiv.org/abs/2612.10885}{Pruned Report-and-Run: An Optimal APSP Algorithm under the Path-Comparison Model}. arXiv:2612.10885, 2026.
+\bibitem{ov} J. B. Orlin and L. A. V\'egh.
+\href{https://arxiv.org/abs/2007.07975}{Directed shortest paths via approximate cost balancing}. \href{https://doi.org/10.1145/3565019}{Journal of the ACM} 70(1), Article~3, 2023.
+\bibitem{pettie} S. Pettie.
+\href{https://doi.org/10.1016/S0304-3975(03)00402-X}{A new approach to all-pairs shortest paths on real-weighted graphs}. Theoretical Computer Science 312, pp.~47--74, 2004.
+\bibitem{tarjan} R. E. Tarjan.
+\href{https://doi.org/10.1016/0020-0190(83)90088-1}{An improved algorithm for hierarchical clustering using strong components}. Information Processing Letters 17, pp.~37--41, 1983.
+\bibitem{thorup} M. Thorup.
+\href{https://doi.org/10.1145/316542.316548}{Undirected single-source shortest paths with positive integer weights in linear time}. Journal of the ACM 46, pp.~362--394, 1999.
+\bibitem{thorup04} M. Thorup.
+\href{https://doi.org/10.1016/j.jcss.2004.04.003}{Integer priority queues with decrease key in constant time and the single source shortest paths problem}. Journal of Computer and System Sciences 69, pp.~330--353, 2004.
+\bibitem{pq} M. Thorup.
+\href{https://doi.org/10.1145/1314690.1314692}{Equivalence between priority queues and sorting}. Journal of the ACM 54, Article~28, 2007.
+\bibitem{veb} P. van Emde Boas.
+\href{https://doi.org/10.1016/0020-0190(77)90031-X}{Preserving order in a forest in less than logarithmic time and linear space}. Information Processing Letters 6, pp.~80--82, 1977.
+\end{thebibliography}
+\end{document}

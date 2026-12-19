@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.aux
+*.out
+*.synctex.gz
+build/
+reproduced.log
+/shortest-paths-local-package.zip
+/dist/shortest-paths-local-package.zip
+SUBMISSION.md
+PREPARATION.md
+START-HERE.md
+submission.html
+fields.json

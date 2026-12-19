@@ -1,0 +1,10 @@
+Exhaustive interval graphs: 15625 {'settled': 183000, 'queries': 62500, 'relaxations': 292800, 'appointments': 170828, 'persistent uses': 0, 'boundary insertions': 38940, 'arrivals': 14388, 'unit notifications': 14160}
+Random interval graphs: 20000 seed: 123820 {'appointments': 1278408, 'persistent uses': 43321, 'boundary insertions': 342186, 'settled': 1289442, 'relaxations': 3937204, 'arrivals': 204099, 'unit notifications': 99742, 'queries': 60000, 'layer insertions': 4403}
+Calendar checks: {'submissions': 324487, 'drains': 55098, 'epochs': 1080, 'conversions': 899} seed: 901347
+Exhaustive class graphs: 4096 {'old merges': 25320, 'retained merges': 21030, 'absorbed merges': 4290, 'classes': 50505, 'settled': 57600, 'queries': 20480, 'relaxations': 86400, 'appointments': 43498, 'persistent uses': 0, 'boundary insertions': 5217, 'arrivals': 1309, 'unit notifications': 11058, 'layer insertions': 40}
+Random class graphs: 10000 seed: 179283 {'old merges': 184548, 'retained merges': 72755, 'absorbed merges': 111793, 'classes': 961497, 'appointments': 460876, 'persistent uses': 11633, 'boundary insertions': 87771, 'settled': 571586, 'relaxations': 1809413, 'unit notifications': 66132, 'arrivals': 96764, 'queries': 30000, 'layer insertions': 12616}
+Fixed-weight adaptive queries passed, seed 126150 {'indexes': 5016, 'epochs used': 178621, 'appointments': 589795, 'records drained': 543941, 'settled': 745705, 'relaxations': 2267406, 'unit notifications': 183443, 'queries': 40128, 'paths traced': 745705, 'conversions': 34450, 'repeated source': 11036, 'persistent uses': 19075, 'boundary insertions': 280077, 'arrivals': 239683, 'earlier activations': 120393, 'deadline stops with queued records': 32564, 'layer insertions': 8169}
+Frontier example passed [0, 0, 15, 15, 1, 17, 18] final predecessor of f is z
+Last slot example passed [11, 19, 20]
+All live block pairs and canonical head states at d=1,2 passed merges 23434 heads 4938
+Random packed run merges including partial heads passed 5500 seed 12037

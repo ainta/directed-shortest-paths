@@ -1,0 +1,34 @@
+Local verification report · 19 December 2026
+
+Source package
+  shortest-paths-hexagon-source.zip · 20,795 bytes
+  One root file, paper.tex · 57,075 bytes
+  ZIP SHA-256       a3085aa05cb3e95d5d69cd9e66db8b6864a859c0e7e530c8491f7d5f62250d2c
+  paper.tex SHA-256 f77c9277c63a010dbdff5a579aa2cbf10549c25fedad18ae138a399fbc072767
+  Preview SHA-256   64e431604493d83176e8bb20ac1a45f85fcc625d286f371edc3910f8b45c2a46
+
+Typesetting
+  pdfTeX 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian)
+  Three clean passes from the extracted ZIP with shell escape disabled
+  16 pages, 13 cited entries, one table and one figure
+  No warnings, missing characters, overfull boxes or underfull boxes
+  Text extracted with pdftotext -layout matched the preview on all pages
+  All pages rendered and checked for content outside the margins
+  62 internal PDF links had valid page destinations
+  16 distinct external HTTPS targets were extracted
+  Link destinations in the PDF were checked structurally. External availability may change.
+
+Paper checks
+  The four original specifications reproduced the baseline logs exactly.
+  122,500 interval queries, 50,480 class queries and 40,128 adaptive fixed-weight queries
+  213,108 complete distance comparisons with Dijkstra in these three query suites
+  745,705 predecessor paths traced, including zero-length paths
+  324,487 submissions in the separate calendar suite
+  Two worked examples reproduced separately
+  23,434 small packed merge inputs and 4,938 canonical head configurations
+  5,500 randomized packed merges
+
+Scope
+  The executable checks target finite inputs and invariants.
+  The asymptotic bounds depend on the written argument.
+  No formal proof, independent peer review or priority determination is claimed.
