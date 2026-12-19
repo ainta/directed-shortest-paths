@@ -1,4 +1,4 @@
-# Directed Integer Shortest Paths in Linear Time per Source
+# Linear-Time Directed Shortest Paths after Near-Linear Preprocessing
 
 **Sunghyeon Jo · QED, Georgia Tech · 19 December 2026**
 

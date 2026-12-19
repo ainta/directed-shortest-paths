@@ -1,25 +1,26 @@
 Local verification report · 19 December 2026
 
 Source package
-  shortest-paths-hexagon-source.zip · 20,795 bytes
-  One root file, paper.tex · 57,075 bytes
-  ZIP SHA-256       a3085aa05cb3e95d5d69cd9e66db8b6864a859c0e7e530c8491f7d5f62250d2c
-  paper.tex SHA-256 f77c9277c63a010dbdff5a579aa2cbf10549c25fedad18ae138a399fbc072767
-  Preview SHA-256   64e431604493d83176e8bb20ac1a45f85fcc625d286f371edc3910f8b45c2a46
+  shortest-paths-hexagon-source.zip · 20,778 bytes
+  One root file, paper.tex · 57,095 bytes
+  ZIP SHA-256       6f1293b38e882bc35f283464f78ff0b34f2f168fa6f082b020250f1594c22043
+  paper.tex SHA-256 bbe172594888235db8945170b2bce291df9c72f52500462170634c7596c3780a
+  Preview SHA-256   e9de4336aea2bf166c38e17f4f5d2699ca4c858e43dcef5dd7e8ffd78a679859
 
 Typesetting
-  pdfTeX 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian)
+  pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)
   Three clean passes from the extracted ZIP with shell escape disabled
   16 pages, 13 cited entries, one table and one figure
-  No warnings, missing characters, overfull boxes or underfull boxes
-  Text extracted with pdftotext -layout matched the preview on all pages
+  No missing characters, unresolved references, overfull boxes or underfull boxes
+  The only package warning reports that shell escape is disabled for epstopdf.
+  With the same TeX toolchain, all 16 page renderings match v1 outside the title area.
   All pages rendered and checked for content outside the margins
   62 internal PDF links had valid page destinations
   16 distinct external HTTPS targets were extracted
   Link destinations in the PDF were checked structurally. External availability may change.
 
 Paper checks
-  The four original specifications reproduced the baseline logs exactly.
+  All six Python scripts reproduced the baseline log exactly.
   122,500 interval queries, 50,480 class queries and 40,128 adaptive fixed-weight queries
   213,108 complete distance comparisons with Dijkstra in these three query suites
   745,705 predecessor paths traced, including zero-length paths

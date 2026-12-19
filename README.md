@@ -1,4 +1,4 @@
-# Directed Integer Shortest Paths in Linear Time per Source
+# Linear-Time Directed Shortest Paths after Near-Linear Preprocessing
 
 **[Sunghyeon Jo](https://orcid.org/0009-0006-1059-3112)** · QED, Georgia Tech
 
